@@ -1,0 +1,53 @@
+.game {
+  font: 32px arial oblique;
+  /* font-weight: bold; */
+  display: inline-block;
+  position: relative;
+  margin: 0 auto;
+}
+
+.game-grid {
+  align-items: center;
+  display: grid;
+  grid-auto-rows: 40px;
+  grid-gap: 0px;
+}
+
+.static {
+  display: inline;
+  vertical-align: middle;
+  z-index: 0;
+}
+
+.dynamic-container {
+  position: absolute;
+  inset: 0;
+}
+
+.dynamic {
+  width: 40px;
+  height: 40px;
+  position: absolute;
+  line-height: 40px;
+  z-index: 1;
+}
+
+.player {
+  color: var(--color-text);
+}
+
+.crate {
+  color: var(--color-gold);
+}
+
+.goal {
+  color: var(--color-iris);
+}
+
+.crate-on-goal {
+  color: var(--color-pine);
+}
+
+.wall {
+  color: var(--color-muted);
+}

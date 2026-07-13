@@ -12,7 +12,7 @@ where I'm going to place my focus.
 ## Phase 1
 - Download sample XSB data files
 - Write XSB parser in javascript, output to game state object
-- Make Grad, Map, etc. component that renders the game state.
+- Make Grid, Map, etc. component that renders the game state.
   - Don't worry about making it pretty for now.
 - Embed XSB files in frontend.
 - Allow interaction with arrow keys, wasd, etc.
