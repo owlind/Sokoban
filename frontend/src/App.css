@@ -1,4 +1,4 @@
-:root {
+:root[data-theme="oliviban"] {
   --color-base: hsl(249deg 22% 12%);
   --color-surface: hsl(247deg 23% 15%);
   --color-overlay: hsl(245deg 25% 18%);
@@ -16,7 +16,52 @@
   --color-hl-high: hsl(248deg 13% 36%);
 }
 
+:root[data-theme="zenburn"] {
+  --color-base: #3F3F3F;
+
+  --color-text: #DCDCCC;
+  --color-love: #DCA3A3;
+  --color-gold: #F0DFAF;
+  --color-rose: #BCA3A3;
+  --color-pine: #8CD0D3;
+}
+
+:root[data-theme="gruvbox"] {
+  --color-base: #282828;
+  --color-surface: #3c3836;
+  --color-overlay: #665c54;
+  --color-muted: #a89984;
+  --color-subtle: #d5c4a1;
+  --color-text: #ebdbb2;
+  --color-love: #cc241d;
+  --color-gold: #d79921;
+  --color-rose: #b16286;
+  --color-pine: #98971a;
+  --color-foam: #83a598;
+  --color-iris: #8ec07c;
+}
+
 body {
-  background: var(--color-base);
+  background: var(--color-love);
   color: var(--color-text);
+}
+
+#logo {
+  font: 24px San Serif;
+  padding-right: 2rem;
+}
+
+body nav:first-of-type {
+  padding: 0.1rem;
+  margin: 1rem 0.2rem;
+}
+
+a {
+  color: var(--color-gold);
+  padding: 0.5rem;
+  text-decoration: none;
+}
+
+a:visited {
+  color: var(--color-iris);
 }

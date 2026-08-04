@@ -1,9 +1,8 @@
-import { expect, describe, test, it } from "vitest"
+import { expect, describe, it } from "vitest"
 import { readFileSync } from "fs"
 import { fileURLToPath } from "url"
 import { join, dirname } from "path"
 import {
-  sum,
   dimensions,
   parse,
   parseCampaign,
@@ -12,10 +11,6 @@ import {
   dispatch,
 } from "./xsb"
 import type { Message, Direction } from "./xsb"
-
-test("adds 1 + 2 to equal 3", () => {
-  expect(sum(1, 2)).toBe(3)
-})
 
 describe("Parses and serializes xsb files correctly", () => {
   it("Parses the nominal case", () => {
@@ -272,34 +267,34 @@ Sample level 2
     )
   })
 
-  it("Handles multi-level strings", () => {
-    const stringRepresentation = `
-Level 1
-#####
-#   #####
-# $ $ $ #
-### # # #
-  # #   #
- ## ### ##
- # .....@#
- # $ $   #
- # ### ###
- #     #
- #######
+  //   it("Handles multi-level strings", () => {
+  //     const stringRepresentation = `
+  // Level 1
+  // #####
+  // #   #####
+  // # $ $ $ #
+  // ### # # #
+  //   # #   #
+  //  ## ### ##
+  //  # .....@#
+  //  # $ $   #
+  //  # ### ###
+  //  #     #
+  //  #######
 
-Level 2
-     ####
-######..#
-#     . #
-#  #  ..#
-#  ## ###
-#    $  ##
-#  # #$ @#
-#  # $ $ #
-#  ## $ ##
-#####   #
-    #####`
-  })
+  // Level 2
+  //      ####
+  // ######..#
+  // #     . #
+  // #  #  ..#
+  // #  ## ###
+  // #    $  ##
+  // #  # #$ @#
+  // #  # $ $ #
+  // #  ## $ ##
+  // #####   #
+  //     #####`
+  //   })
 
   it("Handles the Microban xsb file", () => {
     // TODO: The expect(...).toBeTruthy is less tha optimal for error reporting

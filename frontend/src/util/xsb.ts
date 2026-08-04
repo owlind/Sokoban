@@ -1,5 +1,5 @@
 // TODO: remove
-export const sum = (a, b) => a + b
+// export const sum = (a, b) => a + b
 
 export type TileType = "wall" | "floor" | "goal"
 
@@ -41,9 +41,10 @@ export const dimensions = (
 const XSB_CHARS = new Set(["#", " ", ".", "@", "$", "*", "+", "-", "\r"])
 
 export const parseCampaign = (xsb: string): GameState[] => {
+  const normalized = xsb.replace(/\r\n/g, "\n")
   const isXsbLine = (line: string): boolean =>
     line.length > 0 && [...line].every((c) => XSB_CHARS.has(c))
-  const splitLevels = xsb.split("\n\n")
+  const splitLevels = normalized.split("\n\n")
 
   const campaign = []
   for (const level of splitLevels) {

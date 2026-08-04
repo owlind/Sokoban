@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react"
-import { parse, dispatch, winState } from "../util/xsb"
+import { dispatch, winState } from "../util/xsb"
 import type {
   Message,
   MoveMessage,
@@ -47,29 +47,14 @@ const Entity = ({ y, x, overGoal, type }: EntityProps) => {
   )
 }
 
-type KeyMap = Record<string, Message>
-
-const mmsg = (dir: Direction): MoveMessage => ({
-  action: "move",
-  payload: { direction: dir },
-})
-
-const DEFAULT_KEYMAP: KeyMap = {
-  ArrowUp: mmsg("up"),
-  ArrowDown: mmsg("down"),
-  ArrowRight: mmsg("right"),
-  ArrowLeft: mmsg("left"),
-  k: mmsg("up"),
-  j: mmsg("down"),
-  l: mmsg("right"),
-  h: mmsg("left"),
-}
+export type KeyMap = Record<string, Message>
 
 export interface GameProps {
   level: GameState
+  keybinds: KeyMap
   onWon: () => void
 }
-const Game = ({ level, onWon }: GameProps) => {
+const Game = ({ level, keybinds, onWon }: GameProps) => {
   const [gameState, setGameState] = useState(level)
 
   const state = winState(gameState)
@@ -82,7 +67,7 @@ const Game = ({ level, onWon }: GameProps) => {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const message = DEFAULT_KEYMAP[e.key]
+      const message = keybinds[e.key]
 
       if (!message) {
         return
@@ -93,7 +78,7 @@ const Game = ({ level, onWon }: GameProps) => {
 
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [DEFAULT_KEYMAP])
+  }, [keybinds])
 
   // useEffect(() => {
   //   setTimeout(() => setGameState(

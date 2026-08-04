@@ -1,7 +1,12 @@
 package net.owlind.sokoban
 
 import io.javalin.Javalin
+import io.javalin.http.BadRequestResponse
+import io.javalin.http.Context
 import io.javalin.http.Cookie
+import io.javalin.http.HttpStatus
+import io.javalin.http.UnauthorizedResponse
+import io.javalin.http.staticfiles.Location
 import java.io.File
 import java.net.http.HttpClient
 import java.net.http.HttpClient.*
@@ -19,24 +24,31 @@ import org.jetbrains.exposed.v1.datetime.CurrentDateTime
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.batchUpsert
+import org.jetbrains.exposed.v1.jdbc.deleteReturning
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.insert
+import kotlin.math.max
 
 val GH_CLIENT_ID = System.getenv("GH_CLIENT_ID")
     ?: error("GH_CLIENT_ID environment variable is not set")
 val GH_CLIENT_SECRET = System.getenv("GH_CLIENT_SECRET")
     ?: error("GH_CLIENT_SECRET environment variable is not set")
-const val CF_BASE_URL = "https://cups-carlos-reference-iso.trycloudflare.com"
+// const val CF_BASE_URL = "https://cet-jvc-springfield-polymer.trycloudflare.com"
+const val CF_BASE_URL = "http://localhost:7070"
 
 data class GithubOauthTokenResponse(
-    val accessToken: String,
-    val tokenType: String,
+    val access_token: String,
+    val token_type: String,
     val scope: String,
 )
+
 data class GithubUserResponse(
     val id: Long,
     val login: String,
 )
+
 data class LevelsResponse(
     val name: String,
     val description: String?,
@@ -44,10 +56,33 @@ data class LevelsResponse(
     val xsb: String,
 )
 
+data class ProgressResponse(
+    val sequences: List<SequenceProgress>
+) {
+    data class SequenceProgress(val name: String, val highestCompleted: Int)
+}
+
+fun requireSession(ctx: Context): Uuid {
+    val sessionId = ctx.cookie("session_id") ?: throw UnauthorizedResponse()
+
+    return transaction {
+        UserSession
+            .select(UserSession.user_id)
+            .where(UserSession.session_id eq Uuid.parse(sessionId))
+            .firstNotNullOfOrNull { row -> row[UserSession.user_id]}
+            ?: throw UnauthorizedResponse()
+    }
+}
+
+data class MeResponse(
+    val userId: String,
+    val userName: String,
+)
+
 fun main(args: Array<String>) {
     Database.connect("jdbc:sqlite:sample.db")
     transaction {
-        SchemaUtils.create(User, UserAuthentication, UserSession, LevelSequence)
+        SchemaUtils.create(User, UserAuthentication, UserSession, LevelSequence, LevelProgress)
     }
 
     val seedIndex = args.indexOf("--seed-levels")
@@ -81,9 +116,8 @@ fun main(args: Array<String>) {
     val mapper = jacksonObjectMapper()
 
     val app = Javalin.create { config ->
-        config.routes.get("/") { ctx -> ctx.result("Hello world!") }
         config.routes.get("/auth/github") { ctx ->
-            val redirectUri = CF_BASE_URL + "/auth/github/callback"
+            val redirectUri = "$CF_BASE_URL/auth/github/callback"
             val url = "https://github.com/login/oauth/authorize" +
                 "?client_id=$GH_CLIENT_ID" +
                 "&redirect_uri=$redirectUri" +
@@ -123,11 +157,11 @@ fun main(args: Array<String>) {
 
             val userRequest = HttpRequest.newBuilder()
                 .uri(URI.create("https://api.github.com/user"))
-                .header("Authorization", "Bearer ${obj.accessToken}")
+                .header("Authorization", "Bearer ${obj.access_token}")
                 .header("User-Agent", "net.owlind.sokoban")
                 .build()
             val userResponse = httpClient.send(userRequest, BodyHandlers.ofString())
-            val gh_user: GithubUserResponse = mapper.readValue(userResponse.body())
+            val ghUser: GithubUserResponse = mapper.readValue(userResponse.body())
 
             val sessionId = transaction {
                 val userGhAuth = UserAuthentication.select(
@@ -135,16 +169,16 @@ fun main(args: Array<String>) {
                     UserAuthentication.provider,
                     UserAuthentication.provider_id
                 ).where { (UserAuthentication.provider eq AuthenticationProvider.OAUTH_GITHUB) and
-                    (UserAuthentication.provider_id eq gh_user.id.toString()) }
+                    (UserAuthentication.provider_id eq ghUser.id.toString()) }
                 .firstOrNull()
 
                 val userId = if (userGhAuth == null) {
                     // This is a new user, insert some entries
-                    val id = User.insert { it[username] = gh_user.login } get User.user_id
+                    val id = User.insert { it[username] = ghUser.login } get User.user_id
                     UserAuthentication.insert {
                         it[user_id] = id
                         it[provider] = AuthenticationProvider.OAUTH_GITHUB
-                        it[provider_id] = gh_user.id.toString()
+                        it[provider_id] = ghUser.id.toString()
                     }
 
                     id
@@ -166,7 +200,39 @@ fun main(args: Array<String>) {
             })
             ctx.redirect("/")
         }
-        config.routes.get("/levels") { ctx ->
+        config.routes.get("/auth/signout") { ctx ->
+            val sessionId = requireSession(ctx);
+
+            println("test")
+
+            transaction {
+                UserSession.deleteWhere { session_id eq sessionId }
+            }
+            ctx.removeCookie("session_id")
+
+            ctx.redirect("/")
+        }
+        config.routes.get("/api/me") { ctx ->
+            val sessionId = ctx.cookie("session_id")
+
+            if (sessionId == null) {
+                ctx.status(HttpStatus.NO_CONTENT)
+                return@get;
+            }
+
+            val response = transaction {
+                (User innerJoin UserSession)
+                    .select(User.user_id, User.username)
+                    .where{ UserSession.session_id eq Uuid.parse(sessionId) }
+                    .map({ MeResponse(it[User.user_id].toString(), it[User.username])})
+                    .firstOrNull()
+                    ?: throw UnauthorizedResponse()
+            }
+
+            ctx.contentType("application/json")
+                .result(mapper.writeValueAsString(response))
+        }
+        config.routes.get("/api/levels") { ctx ->
             val publishedLevels = transaction {
                 LevelSequence.select(
                     LevelSequence.name,
@@ -185,6 +251,79 @@ fun main(args: Array<String>) {
             ctx.contentType("application/json").result(
                 mapper.writeValueAsString(publishedLevels)
             )
+        }
+        config.routes.get("/api/progress") { ctx ->
+            val userId = requireSession(ctx)
+
+            val progress = transaction {
+                LevelProgress
+                    .select(LevelProgress.sequence_name, LevelProgress.max_level)
+                    .where { LevelProgress.user_id eq userId }
+                    .map { row -> ProgressResponse.SequenceProgress(
+                        row[LevelProgress.sequence_name],
+                        row[LevelProgress.max_level]
+                    )}
+            }
+
+            ctx.contentType("application/json").result(mapper.writeValueAsString(
+                ProgressResponse(progress)
+            ))
+        }
+        config.routes.put("/api/progress") { ctx ->
+            val userId = requireSession(ctx)
+
+            val progress = transaction {
+                val storedProgress: Map<String, Pair<Int, Int?>> = (LevelSequence leftJoin LevelProgress)
+                    .select (
+                        LevelSequence.name,
+                        LevelSequence.level_count,
+                        LevelProgress.max_level)
+                    .where { LevelSequence.published_at.isNotNull() and (LevelProgress.user_id eq userId) or LevelProgress.user_id.isNull() }
+                    .associate { row ->
+                        row[LevelSequence.name] to
+                                (row[LevelSequence.level_count] to row[LevelProgress.max_level])
+                    }
+
+                val queryProgress = mapper.readValue<ProgressResponse>(ctx.body())
+
+                // Validate the query
+                queryProgress.sequences.forEach { level ->
+                    if (level.name !in storedProgress.keys) {
+                        throw BadRequestResponse()
+                    }
+
+                    val maxLevel = storedProgress[level.name]!!.first
+                    if (level.highestCompleted !in 0..maxLevel) {
+                        throw BadRequestResponse()
+                    }
+                }
+
+                // All level names in query are valid levels, and the level ranges are valid
+                val queryNames = queryProgress.sequences.associate { it.name to it.highestCompleted }
+                val mergedProgress = storedProgress
+                    .filter { (name, value) -> value.second != null || name in queryNames.keys }
+                    .map { (name, value) -> name to max(value.second ?: 0, queryNames[name] ?: 0) }
+
+                LevelProgress.batchUpsert(mergedProgress) { (name, value) ->
+                    this[LevelProgress.user_id] = userId
+                    this[LevelProgress.sequence_name] = name
+                    this[LevelProgress.max_level] = value
+                }
+
+                mergedProgress
+            }
+
+            ctx.contentType("application/json").result(mapper.writeValueAsString(
+                ProgressResponse(progress.map { (name, level) -> ProgressResponse.SequenceProgress(name, level) })
+            ))
+        }
+        config.staticFiles.add { sf ->
+            sf.hostedPath = "/"
+            sf.directory = "/home/olivia/projects/sokoban/frontend/dist"
+            sf.location = Location.EXTERNAL
+        }
+        config.spaRoot.addHandler("/") { ctx ->
+            ctx.html(File("/home/olivia/projects/sokoban/frontend/dist/index.html").readText())
         }
     }.start(7070)
 }

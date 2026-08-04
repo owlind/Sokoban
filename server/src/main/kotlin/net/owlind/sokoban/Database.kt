@@ -2,6 +2,7 @@ package net.owlind.sokoban
 
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.*
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.datetime.*
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
@@ -46,6 +47,14 @@ object LevelSequence : Table("level_sequence") {
     val created_at = datetime("created_at").defaultExpression(CurrentDateTime)
 
     override val primaryKey = PrimaryKey(name)
+}
+
+object LevelProgress : Table("level_progress") {
+    val user_id = reference("user_id", User.user_id)
+    val sequence_name = reference("level_name", LevelSequence.name)
+    val max_level = integer("max_level").check { it greater 0 }
+
+    override val primaryKey = PrimaryKey(user_id, sequence_name)
 }
 
 // Comment from claude about foreign composite key - Exposed weirdness:
