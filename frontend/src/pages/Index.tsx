@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useParams } from "react-router"
-import { useLevels, useSettings } from "../main"
+import { SCHEME_KEYBINDS, useLevels, useSettings } from "../main"
 import { Header } from "../components/header"
 import Game from "../game/Game"
 import { parseCampaign } from "../util/xsb"
@@ -33,14 +33,14 @@ const Index = () => {
   }, [sequenceName, levels])
 
   const keymap: Record<string, Message> = useMemo(() => {
-    return Object.entries(settings.keybinds).reduce(
+    return Object.entries(SCHEME_KEYBINDS[settings.keyScheme]).reduce(
       (acc, entry) => ({
         ...acc,
         [entry[1]]: ActionMap[entry[0] as Action],
       }),
       {},
     )
-  }, [settings.keybinds])
+  }, [settings.keyScheme])
 
   const [levelIndex, setLevelIndex] = useState(parseInt(levelNumber))
 

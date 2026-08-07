@@ -66,24 +66,29 @@ export const LevelsProvider = ({ children }: { children: ReactNode }) => {
 
 export const useLevels = () => useContext(LevelsContext)
 
-export const THEMES = ["oliviban", "gruvbox"] as const
-export type Theme = (typeof THEMES)[number]
+export const COLOR_THEMES = ["oliviban", "gruvbox"] as const
+export type ColorTheme = (typeof COLOR_THEMES)[number]
 
 export const ACTIONS = ["moveLeft", "moveUp", "moveDown", "moveRight"] as const
 export type Action = (typeof ACTIONS)[number]
 
-type Settings = {
-  theme: Theme
-  keybinds: Record<Action, string>
-}
+export const KEY_SCHEMES = ["arrows", "wasd", "hjkl"] as const
+export type KeyScheme = (typeof KEY_SCHEMES)[number]
 
-const defaultSettings: Settings = {
-  theme: "oliviban",
-  keybinds: {
-    // moveLeft: "ArrowLeft",
-    // moveUp: "ArrowUp",
-    // moveDown: "ArrowDown",
-    // moveRight: "ArrowRight",
+export const SCHEME_KEYBINDS: Record<KeyScheme, Record<Action, string>> = {
+  arrows: {
+    moveLeft: "ArrowLeft",
+    moveUp: "ArrowUp",
+    moveDown: "ArrowDown",
+    moveRight: "ArrowRight",
+  },
+  wasd: {
+    moveLeft: "a",
+    moveUp: "w",
+    moveDown: "s",
+    moveRight: "d",
+  },
+  hjkl: {
     moveLeft: "h",
     moveUp: "k",
     moveDown: "j",
@@ -91,28 +96,46 @@ const defaultSettings: Settings = {
   },
 }
 
+type Settings = {
+  colorTheme: ColorTheme
+  keyScheme: KeyScheme
+}
+
+const defaultSettings: Settings = {
+  colorTheme: "oliviban",
+  keyScheme: "hjkl",
+}
+
 export const SettingsContext = createContext<{
   settings: Settings
-  setTheme: (theme: Theme) => void
+  setColorTheme: (theme: ColorTheme) => void
+  setKeyScheme: (scheme: KeyScheme) => void
 }>({
   settings: defaultSettings,
-  setTheme: (_) => null,
+  setColorTheme: (_) => null,
+  setKeyScheme: (_) => null,
 })
 
 export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const [settings, setSettings] = useState<Settings>(defaultSettings)
-  const setTheme = (theme: Theme) =>
+  const setColorTheme = (colorTheme: ColorTheme) =>
     setSettings({
       ...settings,
-      theme,
+      colorTheme,
+    })
+
+  const setKeyScheme = (keyScheme: KeyScheme) =>
+    setSettings({
+      ...settings,
+      keyScheme,
     })
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", settings.theme)
-  }, [settings.theme])
+    document.documentElement.setAttribute("data-theme", settings.colorTheme)
+  }, [settings.colorTheme])
 
   return (
-    <SettingsContext.Provider value={{ settings, setTheme }}>
+    <SettingsContext.Provider value={{ settings, setColorTheme, setKeyScheme }}>
       {children}
     </SettingsContext.Provider>
   )
