@@ -7,6 +7,8 @@ import io.javalin.http.Cookie
 import io.javalin.http.HttpStatus
 import io.javalin.http.UnauthorizedResponse
 import io.javalin.http.staticfiles.Location
+import net.owlind.sokoban.UserSettings.color_scheme
+import net.owlind.sokoban.UserSettings.key_scheme
 import java.io.File
 import java.net.http.HttpClient
 import java.net.http.HttpClient.*
@@ -29,6 +31,8 @@ import org.jetbrains.exposed.v1.jdbc.deleteReturning
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.upsert
+import org.jetbrains.exposed.v1.jdbc.upsertReturning
 import kotlin.math.max
 
 val GH_CLIENT_ID = System.getenv("GH_CLIENT_ID")
@@ -62,6 +66,11 @@ data class ProgressResponse(
     data class SequenceProgress(val name: String, val highestCompleted: Int)
 }
 
+data class SettingsResponse(
+    val colorTheme: String,
+    val keyScheme: String,
+)
+
 fun requireSession(ctx: Context): Uuid {
     val sessionId = ctx.cookie("session_id") ?: throw UnauthorizedResponse()
 
@@ -82,7 +91,7 @@ data class MeResponse(
 fun main(args: Array<String>) {
     Database.connect("jdbc:sqlite:sample.db")
     transaction {
-        SchemaUtils.create(User, UserAuthentication, UserSession, LevelSequence, LevelProgress)
+        SchemaUtils.create(User, UserAuthentication, UserSession, LevelSequence, LevelProgress, UserSettings)
     }
 
     val seedIndex = args.indexOf("--seed-levels")
@@ -316,6 +325,42 @@ fun main(args: Array<String>) {
             ctx.contentType("application/json").result(mapper.writeValueAsString(
                 ProgressResponse(progress.map { (name, level) -> ProgressResponse.SequenceProgress(name, level) })
             ))
+        }
+        config.routes.get("/api/settings") { ctx ->
+            val userId = requireSession(ctx);
+
+            val settings = transaction {
+                UserSettings.select(
+                    UserSettings.user_id,
+                    UserSettings.color_scheme,
+                    UserSettings.key_scheme
+                )
+                    .where({ UserSettings.user_id eq userId })
+                    .map({ row -> SettingsResponse(row[color_scheme], row[key_scheme])})
+                    .firstOrNull()
+                    ?: SettingsResponse("oliviban", "arrows")
+            }
+
+            ctx.contentType("application/json").result(mapper.writeValueAsString(
+                settings
+            ))
+        }
+        config.routes.put("/api/settings") { ctx ->
+            val userId = requireSession(ctx)
+
+            val settings: SettingsResponse = mapper.readValue(ctx.body());
+
+            val persistedSettings = transaction {
+                UserSettings.upsertReturning {
+                    it[user_id] = userId
+                    it[color_scheme] = settings.colorTheme
+                    it[key_scheme] = settings.keyScheme
+                }
+                    .map({ row -> SettingsResponse(row[color_scheme], row[key_scheme])})
+                    .first()
+            }
+
+            ctx.contentType("application/json").result(mapper.writeValueAsString(persistedSettings))
         }
         config.staticFiles.add { sf ->
             sf.hostedPath = "/"

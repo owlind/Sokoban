@@ -1,20 +1,30 @@
 import { Link } from "react-router"
-import { useLevels } from "../main"
+import { useProgress, useSequences } from "../main"
 import { Header } from "../components/header"
 
+import "./Levels.css"
+
 const Levels = () => {
-  // const [levels, setLevels] = useState<LevelItem[]>(useLoaderData())
-  const levels = useLevels()
+  const sequences = useSequences()
+  const progress = useProgress()
 
   return (
     <dl>
       <Header />
-      {levels.map((level) => (
+      {sequences.map((seq) => (
         <>
-          <dt key={`${level.name}-dt`}>
-            <Link to={`/${level.name}/0`}>{level.name}</Link>
-          </dt>
-          <dd key={`${level.name}-dd`}>{level.description}</dd>
+          <dt key={`${seq.name}-dt`}>{seq.name}</dt>
+          <dd key={`${seq.name}-dd`}>
+            {seq.description}
+            <br />
+            <ol>
+              {[...Array(progress[seq.name]).keys()].map((lvl) => (
+                <li>
+                  <Link to={`/${seq.name}/${lvl}`}>{lvl}</Link>
+                </li>
+              ))}
+            </ol>
+          </dd>
         </>
       ))}
     </dl>

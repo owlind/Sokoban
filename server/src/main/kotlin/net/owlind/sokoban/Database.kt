@@ -57,6 +57,14 @@ object LevelProgress : Table("level_progress") {
     override val primaryKey = PrimaryKey(user_id, sequence_name)
 }
 
+object UserSettings : Table("user_settings") {
+    val user_id = reference("user_id", User.user_id)
+    val color_scheme = text("color_scheme")
+    val key_scheme = text("key_scheme")
+
+    override val primaryKey = PrimaryKey(user_id)
+}
+
 // Comment from claude about foreign composite key - Exposed weirdness:
 //
 // One implementation note worth flagging before you write the UserProgress table: referencing a composite PK from another table (the (name, level_index) pair on Level) requires a composite foreign key. Exposed 1.2.0 supports this but the syntax is a bit awkward — you'd define the columns individually and then wire up the FK via an init block or the foreignKey() DSL, rather than the cleaner reference(...) shorthand. Alternatively, UserProgress could just hold sequence_name and level_index as plain columns with a composite PK of (user_id, sequence_name, level_index), which implicitly enforces the constraint at the application level without a declared FK. Less rigorous but simpler Exposed code. Up to you how strict you want the DB-level constraint to be.

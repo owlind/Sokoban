@@ -1,14 +1,9 @@
-import { useState, useEffect } from "react"
-import { dispatch, winState } from "../util/xsb"
-import type {
-  Message,
-  MoveMessage,
-  Direction,
-  TileType,
-  GameState,
-} from "../util/xsb"
+import { useEffect } from "react"
+import { winState } from "../util/xsb"
+import type { Message, TileType } from "../util/xsb"
 
 import "./Game.css"
+import { useGameSession } from "../main"
 
 interface CellProps {
   underEntity: boolean
@@ -50,20 +45,21 @@ const Entity = ({ y, x, overGoal, type }: EntityProps) => {
 export type KeyMap = Record<string, Message>
 
 export interface GameProps {
-  level: GameState
   keybinds: KeyMap
   onWon: () => void
 }
-const Game = ({ level, keybinds, onWon }: GameProps) => {
-  const [gameState, setGameState] = useState(level)
+const Game = ({ keybinds, onWon }: GameProps) => {
+  const { current, dispatch } = useGameSession()
 
-  const state = winState(gameState)
+  const state = winState(current?.state)
 
   useEffect(() => {
-    if (winState(gameState) === "won") {
+    if (current === null) return
+
+    if (winState(current.state) === "won") {
       onWon()
     }
-  }, [gameState])
+  }, [current])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -73,18 +69,16 @@ const Game = ({ level, keybinds, onWon }: GameProps) => {
         return
       }
 
-      setGameState((state) => dispatch(state, message))
+      dispatch(message)
     }
 
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [keybinds])
+  }, [keybinds, dispatch, onWon])
 
-  // useEffect(() => {
-  //   setTimeout(() => setGameState(
-  //     dispatch(gameState, { action: "move", payload: { direction: "up" } })),
-  //     1000)
-  // })
+  if (current === null) return null
+
+  const gameState = current.state
 
   const { grid, player, crates } = gameState
   const [n_cols, n_rows] = [grid[0].length, grid.length]

@@ -1,6 +1,8 @@
 // TODO: remove
 // export const sum = (a, b) => a + b
 
+import invariant from "tiny-invariant"
+
 export type TileType = "wall" | "floor" | "goal"
 
 interface Entity {
@@ -19,7 +21,7 @@ export interface GameState {
   crates: Entity[]
 }
 
-export type Action = "move"
+export type Action = "move" | "reset"
 export type Direction = "left" | "down" | "up" | "right"
 
 export interface MoveMessage {
@@ -27,7 +29,12 @@ export interface MoveMessage {
   payload: { direction: Direction }
 }
 
-export type Message = MoveMessage
+export interface ResetMessage {
+  action: "reset"
+  payload: null
+}
+
+export type Message = MoveMessage | ResetMessage
 
 export const dimensions = (
   state: GameState,
@@ -184,7 +191,11 @@ export function serialize(state: GameState): string {
 
 export type WinState = "undecided" | "won"
 
-export function winState(state: GameState): WinState {
+export function winState(state?: GameState): WinState {
+  if (!state) {
+    return "undecided"
+  }
+
   const { grid, crates } = state
 
   for (const [j, row] of grid.entries()) {
@@ -208,6 +219,12 @@ export function dispatch(state: GameState, message: Message): GameState {
   switch (message.action) {
     case "move":
       return handleMove(state, message)
+    case "reset":
+      invariant(
+        message.action != "reset",
+        "xsb module does not handle reset action",
+      )
+      return state
   }
 }
 

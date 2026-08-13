@@ -1,0 +1,14 @@
+ol {
+  display: flex;
+  flex-flow: row wrap;
+}
+
+li {
+  display: flex;
+  padding: 0 .3rem;
+}
+
+li a {
+  font-size: 0.8rem;
+  padding: 0;
+}

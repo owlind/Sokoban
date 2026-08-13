@@ -31,6 +31,21 @@
   --color-iris: #8ec07c;
 }
 
+:root[data-theme="solarized"] {
+  --color-base: #002b36;
+  --color-surface: #073642;
+  --color-overlay: #586e75;
+  --color-muted: #839496;
+  --color-subtle: #93a1a1;
+  --color-text: #fdf6e3;
+  --color-love: #dc322f;
+  --color-gold: #b58900;
+  --color-rose: #cb4b16;
+  --color-pine: #859900;
+  --color-foam: #2aa198;
+  --color-iris: #d33682;
+}
+
 body {
   background: var(--color-base);
   color: var(--color-text);
@@ -47,7 +62,7 @@ body nav:first-of-type {
 }
 
 a {
-  color: var(--color-gold);
+  color: var(--color-iris);
   padding: 0.5rem;
   text-decoration: none;
 }

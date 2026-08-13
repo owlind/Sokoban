@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react"
-import { useParams } from "react-router"
-import { SCHEME_KEYBINDS, useLevels, useSettings } from "../main"
+import { useMemo, useEffect, useRef } from "react"
+import { useNavigate, useParams } from "react-router"
+import { SCHEME_KEYBINDS, useSettings, useGameSession } from "../main"
 import { Header } from "../components/header"
 import Game from "../game/Game"
-import { parseCampaign } from "../util/xsb"
 import "./Index.css"
 
 import type { Action } from "../main"
@@ -19,18 +18,68 @@ const ActionMap: Record<Action, Message> = {
   moveUp: mmsg("up"),
   moveLeft: mmsg("left"),
   moveRight: mmsg("right"),
+  reset: { action: "reset", payload: null },
 }
 
 const Index = () => {
-  const levels = useLevels()
   const { settings } = useSettings()
-  const { sequenceName, levelNumber = "1" } = useParams()
+  const gameSession = useGameSession()
+  const { sequenceName = "Microban_155", levelNumber = "0" } = useParams()
 
-  const sequence = useMemo(() => {
-    const sequence = levels.find((l) => l.name === sequenceName)
-    if (!sequence) return []
-    return parseCampaign(sequence.xsb)
-  }, [sequenceName, levels])
+  const navigate = useNavigate()
+
+  const syncedRef = useRef<{ sequenceName: string; levelIndex: number } | null>(
+    null,
+  )
+
+  const sameId = (
+    a: { sequenceName: string; levelIndex: number } | null,
+    b: { sequenceName: string; levelIndex: number } | null,
+  ) => a?.sequenceName === b?.sequenceName && a?.levelIndex === b?.levelIndex
+
+  useEffect(() => {
+    const urlId = { sequenceName, levelIndex: Number(levelNumber) }
+    const sessionId = gameSession.current && {
+      sequenceName: gameSession.current.sequenceName,
+      levelIndex: gameSession.current.levelIndex,
+    }
+
+    if (sameId(urlId, sessionId)) {
+      syncedRef.current = urlId
+      return
+    }
+
+    const sessionUnchanged =
+      sessionId !== null && sameId(sessionId, syncedRef.current)
+    const urlUnchanged = sameId(urlId, syncedRef.current)
+
+    if (urlUnchanged && !sessionUnchanged) {
+      // An event changed the underlying session, redirect to the new URL to catch up.
+      navigate(`/${sessionId!.sequenceName}/${sessionId!.levelIndex}`, {
+        replace: true,
+      })
+      return
+    }
+
+    if (
+      sessionId != null &&
+      !confirm(
+        `Switch to a different level?  Your progress on ${sessionId.sequenceName} level ${sessionId.levelIndex} will be lost.`,
+      )
+    ) {
+      navigate(`/${sessionId.sequenceName}/${sessionId.levelIndex}`, {
+        replace: true,
+      })
+      return
+    }
+
+    gameSession.startLevel(sequenceName, Number(levelNumber))
+  }, [
+    sequenceName,
+    levelNumber,
+    gameSession.current?.sequenceName,
+    gameSession.current?.levelIndex,
+  ])
 
   const keymap: Record<string, Message> = useMemo(() => {
     return Object.entries(SCHEME_KEYBINDS[settings.keyScheme]).reduce(
@@ -42,28 +91,14 @@ const Index = () => {
     )
   }, [settings.keyScheme])
 
-  const [levelIndex, setLevelIndex] = useState(parseInt(levelNumber))
-
   return (
     <>
       <Header />
-      {sequence.length === 0 ? null : (
+      {gameSession.current === null ? null : (
         <Game
-          key={levelIndex}
-          level={sequence[levelIndex]}
+          key={gameSession.current.levelIndex}
           keybinds={keymap}
-          onWon={() => {
-            fetch("/api/progress", {
-              method: "PUT",
-              credentials: "include",
-              body: JSON.stringify({
-                sequences: [
-                  { name: "Microban_155", highestCompleted: levelIndex },
-                ],
-              }),
-            })
-            setLevelIndex((i) => i + 1)
-          }}
+          onWon={() => gameSession.advance()}
         />
       )}
     </>
